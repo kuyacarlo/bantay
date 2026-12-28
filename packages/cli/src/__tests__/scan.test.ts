@@ -39,6 +39,7 @@ describe("scanCommand", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.stubEnv("BANTAY_AUTH0_CLIENT_SECRET", "test-secret");
+    vi.stubEnv("BANTAY_LOCAL", "");
   });
 
   it("should scan uncommitted changes by default", async () => {
@@ -48,6 +49,8 @@ describe("scanCommand", () => {
     await scanCommand();
 
     expect(execSync).toHaveBeenCalledWith("git diff HEAD");
+    const { loadSecrets } = await import("@bantay/core");
+    expect(loadSecrets).toHaveBeenCalled();
     expect(exitSpy).toHaveBeenCalledWith(0);
   });
 
@@ -77,6 +80,19 @@ describe("scanCommand", () => {
     vi.stubEnv("BANTAY_AUTH0_CLIENT_SECRET", "");
 
     await scanCommand({ local: true });
+
+    expect(loadSecrets).not.toHaveBeenCalled();
+    expect(exitSpy).toHaveBeenCalledWith(0);
+  });
+
+  it("should skip Auth0 when BANTAY_LOCAL is enabled", async () => {
+    const { loadSecrets } = await import("@bantay/core");
+    vi.mocked(execSync).mockReturnValue(Buffer.from("diff content") as any);
+    const exitSpy = vi.spyOn(process, "exit").mockImplementation(() => undefined as never);
+    vi.stubEnv("BANTAY_AUTH0_CLIENT_SECRET", "");
+    vi.stubEnv("BANTAY_LOCAL", "1");
+
+    await scanCommand();
 
     expect(loadSecrets).not.toHaveBeenCalled();
     expect(exitSpy).toHaveBeenCalledWith(0);
